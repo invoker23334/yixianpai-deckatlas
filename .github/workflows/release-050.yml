@@ -1,0 +1,24 @@
+name: Publish DeckAtlas v0.5.0
+on:
+  push:
+    branches:
+      - 'release/v0.5.0'
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'invoker23334/yixianpai-deckatlas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify ZIP and publish the matching source revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          file='com.yixianhud.deckatlas-0.5.0.zip'
+          gh api "repos/$GITHUB_REPOSITORY/contents/release/$file?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > "$file"
+          echo '5d0b9e8beaec98ea500494c3914a3e5ed42c09d0335b9fa72aab9dbaf79aff9a  com.yixianhud.deckatlas-0.5.0.zip' | sha256sum --check -
+          gh api "repos/$GITHUB_REPOSITORY/contents/release/notes.md?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > notes.md
+          gh release create v0.5.0 "$file" --repo "$GITHUB_REPOSITORY" --target 'a9dbd461c4de7b7890c78b9a2a19b116453e1bf5' --title '牌库总览 v0.5.0' --notes-file notes.md
