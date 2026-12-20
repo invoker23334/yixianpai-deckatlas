@@ -1,0 +1,15 @@
+bin/
+obj/
+plugins/
+refs/
+dist/
+.vs/
+*.user
+*.dll
+*.exe
+*.pdb
+*.zip
+*.log
+.env
+data/
+config/

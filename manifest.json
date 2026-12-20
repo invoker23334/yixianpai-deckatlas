@@ -1,0 +1,25 @@
+{
+  "id": "com.yixianhud.deckatlas",
+  "name": "牌库总览",
+  "version": "0.5.0",
+  "author": "YixianHUD",
+  "description": "备战按 Tab 查看牌库总览。按门派和副职汇总剩余张数，标示估算余量，适配百家之道轮换、转职和牌池增减。",
+  "sdkVersion": ">=1.0.0 <2.0.0",
+  "provides": {
+    "hooks": [
+      "CardIllustrationPanel.OnShow",
+      "CardIllustrationPanel.OnToggleValueChanged",
+      "CardIllustrationPanel.OnHide",
+      "BattleManager.ApplyDeckCardCounts",
+      "BattleManager.RefreshMainPlayerInfo",
+      "UseXianMoStrategyPanel.CanUseXianMoStrategy"
+    ],
+    "hotkeys": [
+      "TAB",
+      "ESC"
+    ]
+  },
+  "sandboxOnly": false,
+  "entry": "plugins/DeckAtlas.dll",
+  "entryType": "YxDeckAtlas.DeckAtlasMod"
+}

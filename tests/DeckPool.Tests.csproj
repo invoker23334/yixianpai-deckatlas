@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><RollForward>Major</RollForward></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/DeckCountLedger.cs" Link="DeckCountLedger.cs" />
+    <Compile Include="../src/DeckPoolCatalog.cs" Link="DeckPoolCatalog.cs" />
+    <Compile Include="../src/PoolEffects.cs" Link="PoolEffects.cs" />
+  </ItemGroup>
+</Project>

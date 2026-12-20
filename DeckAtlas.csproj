@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net40</TargetFramework>
+    <AssemblyName>DeckAtlas</AssemblyName>
+    <RootNamespace>YxDeckAtlas</RootNamespace>
+    <LangVersion>7.3</LangVersion>
+    <DebugType>none</DebugType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS1701;CS1702</NoWarn>
+    <OutputPath>plugins\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <YxRefs Condition="'$(YxRefs)' == ''">$(MSBuildThisFileDirectory)refs/</YxRefs>
+    <YxRuntime Condition="'$(YxRuntime)' == ''">$(MSBuildThisFileDirectory)../../YxModManager-Local/resources/runtime/</YxRuntime>
+    <YxGame Condition="'$(YxGame)' == ''">$(YxRefs)/DarkSun.HotUpdate.dll</YxGame>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net40" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="Yx.ModSdk.Core"><HintPath>$(YxRuntime)/Yx.ModSdk.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Yx.ModSdk"><HintPath>$(YxRuntime)/Yx.ModSdk.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="DarkSun.HotUpdate"><HintPath>$(YxGame)</HintPath><Private>false</Private></Reference>
+    <Reference Include="DarkSun.UI"><HintPath>$(YxRefs)/DarkSun.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="DarkSun.Utility"><HintPath>$(YxRefs)/DarkSun.Utility.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="wProtobuf"><HintPath>$(YxRefs)/wProtobuf.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UniRx"><HintPath>$(YxRefs)/UniRx.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UniTask"><HintPath>$(YxRefs)/UniTask.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.TextMeshPro"><HintPath>$(YxRefs)/Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>$(YxRefs)/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UI"><HintPath>$(YxRefs)/UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(YxRefs)/UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(YxRefs)/UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(YxRefs)/UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.TextCoreModule"><HintPath>$(YxRefs)/UnityEngine.TextCoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ILRuntime"><HintPath>$(YxRefs)/ILRuntime.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="ILRuntime.Mono.Cecil"><HintPath>$(YxRefs)/ILRuntime.Mono.Cecil.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+  <Target Name="CheckRefs" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(YxRuntime)/Yx.ModSdk.Core.dll')" Text="找不到 SDK DLL（YxRuntime=$(YxRuntime)）" />
+  </Target>
+</Project>
