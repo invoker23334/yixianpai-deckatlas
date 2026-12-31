@@ -18,8 +18,10 @@ namespace YxDeckAtlas
     {
         const string PanelName = "CardIllustrationPanel";
         const string BadgeName = "YixianHudDeckAtlasBadge";
-        static readonly FieldInfo LevelsField = typeof(CardIllustrationPanel).GetField("m_LevelCardsItems", BindingFlags.Instance | BindingFlags.NonPublic);
-        static readonly FieldInfo ItemsField = typeof(IllustrationLevelCardsItem).GetField("m_Items", BindingFlags.Instance | BindingFlags.NonPublic);
+        const BindingFlags PrivateField = BindingFlags.Instance | BindingFlags.NonPublic;
+        static readonly FieldInfo TitlesField = typeof(CardIllustrationPanel).GetField("m_LevelTitles", PrivateField);
+        static readonly FieldInfo ListField = typeof(CardIllustrationPanel).GetField("m_CardList", PrivateField);
+        static readonly FieldInfo ItemsField = typeof(IllustrationCardRow).GetField("m_Cards", PrivateField);
         static readonly string[] Categories = { "门派", "副职", "特殊" };
         static readonly Color Gold = new Color(1f, 0.86f, 0.57f);
         static readonly Color Ink = new Color(0.11f, 0.10f, 0.09f, 0.98f);
@@ -33,14 +35,16 @@ namespace YxDeckAtlas
         readonly GameObject[] _selectionMarks = new GameObject[3];
         Sprite _cutSprite;
         Texture2D _cutTexture;
-        readonly List<CardConfig> _emptyCards = new List<CardConfig>();
+        readonly List<VirtualScrollItemData> _rows = new List<VirtualScrollItemData>();
         List<DeckPoolEntry> _entries = new List<DeckPoolEntry>();
-        List<IllustrationLevelCardsItem> _levels;
+        List<IllustrationLevelTitle> _titles;
+        VirtualScrollRect _cardList;
+        GridLayoutGroup _grid;
+        LayoutElement _layout;
         CardIllustrationPanel _panel;
         GameObject _bar;
         TextMeshProUGUI _empty, _total;
         readonly string[] _captions = { "门派", "副职", "特殊" };
-        ScrollRect _scroll;
         int _category, _version = -1;
         string _scope;
         bool _hooksReady, _failed;
@@ -86,8 +90,14 @@ namespace YxDeckAtlas
             var show = group.Prefix(PanelName, "OnShow", 0, SkipNativeSideEffects);
             var tabs = group.Prefix(PanelName, "OnToggleValueChanged", 1, SkipNativeSideEffects);
             var hide = group.Postfix(PanelName, "OnHide", 0, OnNativeHide);
-            _hooksReady = LevelsField != null && ItemsField != null && show != null && tabs != null && hide != null;
-            if (!_hooksReady) _ctx.Log.Warn("牌库总览：原生图鉴接口未就绪。");
+            var bind = group.Postfix("IllustrationCardRow", "Bind", 1, OnRowBound);
+            _hooksReady = TitlesField != null && ListField != null && ItemsField != null &&
+                show != null && tabs != null && hide != null && bind != null;
+            if (!_hooksReady)
+            {
+                group.CancelAll();
+                _ctx.Log.Warn("牌库总览：原生图鉴接口未就绪。");
+            }
         }
 
         public bool IsOpen { get { return _panel != null && _panel.transform != null && !_panel.hiding && _panel.panel.isShow; } }
@@ -120,13 +130,22 @@ namespace YxDeckAtlas
                     return;
                 }
                 // The native prefab is active on first load; a visible instance still needs the Mod view.
-                _levels = LevelsField.GetValue(native) as List<IllustrationLevelCardsItem>;
+                var titles = TitlesField.GetValue(native) as List<IllustrationLevelTitle>;
+                var list = ListField.GetValue(native) as VirtualScrollRect;
                 var toggles = native.FindGameObject("Toggles");
                 var left = native.FindGameObject("ToggleScrollView");
-                _scroll = native.FindComponent<ScrollRect>("ScrollView", false);
-                if (_levels == null || _levels.Count == 0 || toggles == null || left == null || _scroll == null)
+                if (titles == null || titles.Count == 0 || toggles == null || left == null ||
+                    list == null || list.itemPrefab == null)
                     throw new InvalidOperationException("原生图鉴缺少列表或页签。");
+                var grid = list.itemPrefab.GetComponent<GridLayoutGroup>();
+                var layout = list.itemPrefab.GetComponent<LayoutElement>();
+                if (grid == null || grid.constraintCount < 1 || layout == null)
+                    throw new InvalidOperationException("原生图鉴缺少卡行布局。");
                 _panel = native;
+                _titles = titles;
+                _cardList = list;
+                _grid = grid;
+                _layout = layout;
                 var stock = toggles.GetComponentsInChildren<Toggle>(true);
                 for (int i = 0; i < stock.Length; i++) HideObject(stock[i].gameObject);
                 HideObject(left);
@@ -307,57 +326,91 @@ namespace YxDeckAtlas
             foreach (GameObject badge in _badges.Keys) if (badge != null) badge.SetActive(false);
             _rendered.Clear();
             _rendered.AddRange(ids);
-            _scroll.StopMovement();
-            if (force) _scroll.content.anchoredPosition = Vector2.zero;
-            _empty.gameObject.SetActive(ids.Count == 0);
-            for (int i = 0; i < _levels.Count; i++)
+            int anchor = force ? 0 : _cardList.firstVisibleIndex;
+            _rows.Clear();
+            float top = DeckRowLayout.Gap;
+            for (int i = 0; i < _titles.Count; i++)
             {
-                int realm = DeckLibraryOrder.RealmAtSlot(_levels.Count, i);
-                var level = (Level)realm;
+                int realm = DeckLibraryOrder.RealmAtSlot(_titles.Count, i);
                 var cards = new List<CardConfig>();
                 foreach (DeckPoolEntry row in _entries)
                 {
                     if (row.Realm != realm || row.Category != _category + 1) continue;
                     CardConfig config;
-                    if (ConfigManager.cardConfigDict.TryGetValue(row.CardId, out config)) cards.Add(config);
+                    if (ConfigManager.cardConfigDict.TryGetValue(row.CardId, out config) && config != null)
+                        cards.Add(config);
                 }
-                _levels[i].SetData(level, cards, 0, PanelName);
+
+                var title = _titles[i];
+                title.gameObject.SetActive(cards.Count > 0);
+                if (cards.Count == 0) continue;
+                var section = new DeckRowLayout(cards.Count, _grid.constraintCount, _grid.cellSize.y,
+                    _grid.spacing.y, _grid.padding.vertical, _layout.minHeight);
+                title.SetData((Level)realm, top, section.Height);
+                for (int line = 0; line < section.Count; line++)
+                {
+                    _rows.Add(new IllustrationCardRowData {
+                        cards = cards, start = section.Start(line), height = section.RowHeight(line)
+                    });
+                }
+                top += section.Height + DeckRowLayout.Gap;
             }
+            _empty.gameObject.SetActive(_rows.Count == 0);
+            _cardList.SetData(_rows, DeckRowLayout.Gap);
+            if (anchor > 0 && _rows.Count > 0) _cardList.ScrollTo(Math.Min(anchor, _rows.Count - 1));
+        }
+
+        void OnRowBound(HookContext h)
+        {
+            // Scrolling reuses cells between count snapshots. Only label rows we supplied.
+            if (_panel == null || _cardList == null || h.Args.Length != 1) return;
+            for (int i = 0; i < _rows.Count; i++)
+                if (ReferenceEquals(_rows[i], h.Args[0]))
+                {
+                    UpdateRow(h.Instance as IllustrationCardRow);
+                    return;
+                }
         }
 
         void UpdateBadges()
         {
-            foreach (IllustrationLevelCardsItem level in _levels)
+            // Quantities may change without changing the order or rebinding the rows.
+            if (_cardList == null) return;
+            for (int i = 0; i < _rows.Count; i++)
+                UpdateRow(_cardList.GetItem(i) as IllustrationCardRow);
+        }
+
+        void UpdateRow(IllustrationCardRow row)
+        {
+            if (row == null || row.transform == null || !row.transform.gameObject.activeInHierarchy) return;
+            var items = ItemsField.GetValue(row) as List<IllustrationCardItem>;
+            if (items == null) return;
+            for (int i = 0; i < row.cardCount && i < items.Count; i++)
             {
-                if (level == null || level.transform == null || !level.transform.gameObject.activeInHierarchy) continue;
-                var items = ItemsField.GetValue(level) as List<IllustrationCardItem>;
-                if (items == null) continue;
-                foreach (IllustrationCardItem item in items)
+                var item = items[i];
+                if (item == null || item.cardItem == null || item.cardItem.cardConfig == null) continue;
+                item.ownerPanelName = PanelName;
+                int id = item.cardItem.cardConfig.id;
+                int entryIndex;
+                // Native card rect moves independently of its grid cell during entrance animation.
+                Transform frame = item.cardItem.rt;
+                if (frame == null) continue;
+                var existing = frame.Find(BadgeName);
+                if (!_badgeEntries.TryGetValue(id, out entryIndex))
                 {
-                    if (item == null || item.transform == null || !item.transform.gameObject.activeInHierarchy ||
-                        item.ownerPanelName != PanelName || item.cardItem == null || item.cardItem.cardConfig == null) continue;
-                    int id = item.cardItem.cardConfig.id;
-                    int entryIndex;
-                    // Native card rect moves independently of its grid cell during entrance animation.
-                    Transform frame = item.cardItem.rt;
-                    if (frame == null) continue;
-                    var existing = frame.Find(BadgeName);
-                    if (!_badgeEntries.TryGetValue(id, out entryIndex))
-                    {
-                        if (existing != null && existing.gameObject.activeSelf) existing.gameObject.SetActive(false);
-                        continue;
-                    }
-                    if (!item.cardItem.IsFrontFace()) UniTaskExtensions.Forget(item.cardItem.FlipCardFace(false, false));
-                    var badge = existing == null ? CreateBadge(frame) : existing.gameObject;
-                    BadgeView view;
-                    if (!_badges.TryGetValue(badge, out view))
-                    {
-                        view = new BadgeView(badge);
-                        _badges.Add(badge, view);
-                    }
-                    view.UpdateCount(_entries[entryIndex]);
-                    if (!badge.activeSelf) badge.SetActive(true);
+                    if (existing != null && existing.gameObject.activeSelf) existing.gameObject.SetActive(false);
+                    continue;
                 }
+                if (!item.cardItem.IsFrontFace()) UniTaskExtensions.Forget(item.cardItem.FlipCardFace(false, false));
+                var badge = existing == null ? CreateBadge(frame) : existing.gameObject;
+                BadgeView view;
+                if (!_badges.TryGetValue(badge, out view))
+                {
+                    view = new BadgeView(badge);
+                    _badges.Add(badge, view);
+                }
+                view.UpdateCount(_entries[entryIndex]);
+                if (!badge.activeSelf) badge.SetActive(true);
             }
         }
 
@@ -430,10 +483,17 @@ namespace YxDeckAtlas
         {
             var old = _panel;
             _panel = null;
-            if (old != null && old.transform != null && _levels != null)
-                for (int i = 0; i < _levels.Count; i++)
-                    if (_levels[i] != null && _levels[i].transform != null)
-                        _levels[i].SetData((Level)(i + 1), _emptyCards);
+            _rows.Clear();
+            if (old != null && old.transform != null && _cardList != null)
+            {
+                try
+                {
+                    _cardList.SetData(_rows);
+                    for (int i = 0; i < _titles.Count; i++)
+                        if (_titles[i] != null && _titles[i].transform != null) _titles[i].gameObject.SetActive(false);
+                }
+                catch (Exception ex) { _ctx.Log.Error("牌库总览：清空虚拟列表失败", ex); }
+            }
             foreach (GameObject badge in _badges.Keys) if (badge != null) { badge.SetActive(false); UnityEngine.Object.Destroy(badge); }
             foreach (GameObject obj in _hidden) if (obj != null) obj.SetActive(true);
             if (_bar != null) { _bar.SetActive(false); UnityEngine.Object.Destroy(_bar); }
@@ -441,7 +501,10 @@ namespace YxDeckAtlas
             _bar = null;
             _empty = null;
             _total = null;
-            _levels = null;
+            _titles = null;
+            _cardList = null;
+            _grid = null;
+            _layout = null;
             _rendered.Clear();
             _badges.Clear();
             _badgeEntries.Clear();

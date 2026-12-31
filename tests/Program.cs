@@ -97,6 +97,20 @@ Require(Enumerable.Range(0,5).Select(i=>DeckLibraryOrder.RealmAtSlot(5,i)).Seque
     "Native sections must receive data in descending visual slot order.");
 Console.WriteLine("PASS: descending realm sections and stable zero-last ordering.");
 
+var singleRow = new DeckRowLayout(3, 4, 100f, 6f, 10f, 130f);
+Require(singleRow.Count == 1 && singleRow.Height == 130f && singleRow.RowHeight(0) == 140f,
+    "A short section respects the prefab minimum and includes one gap.");
+var wrappedRows = new DeckRowLayout(9, 4, 100f, 6f, 10f, 130f);
+Require(wrappedRows.Count == 3 && wrappedRows.Start(2) == 8 && wrappedRows.Height == 322f,
+    "A partial final row must keep its last card and fit the realm title.");
+Require(wrappedRows.RowHeight(0) == 106f && wrappedRows.RowHeight(1) == 106f && wrappedRows.RowHeight(2) == 120f,
+    "The virtual row heights must add up to the title height plus one gap.");
+Require(new DeckRowLayout(8, 4, 100f, 6f, 10f, 130f).Count == 2,
+    "A full last row must not create a blank row.");
+var emptyRows = new DeckRowLayout(0, 4, 100f, 6f, 10f, 130f);
+Require(emptyRows.Count == 0 && emptyRows.Height == 0f, "Empty sections must not reserve virtual space.");
+Console.WriteLine("PASS: virtualized gallery, realm heights and partial rows.");
+
 ConfigManager.cardConfigDict.Add(101, new CardConfig { id = 101, sect = 1, level = Proto.Level.LianQi });
 ConfigManager.cardConfigDict.Add(102, new CardConfig { id = 102, career = 1, level = Proto.Level.LianQi });
 ConfigManager.cardConfigDict.Add(201, new CardConfig { id = 201, sect = 1, level = Proto.Level.ZhuJi });

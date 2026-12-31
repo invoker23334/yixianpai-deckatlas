@@ -10,6 +10,7 @@
       "CardIllustrationPanel.OnShow",
       "CardIllustrationPanel.OnToggleValueChanged",
       "CardIllustrationPanel.OnHide",
+      "IllustrationCardRow.Bind",
       "BattleManager.ApplyDeckCardCounts",
       "BattleManager.RefreshMainPlayerInfo",
       "UseXianMoStrategyPanel.CanUseXianMoStrategy"
